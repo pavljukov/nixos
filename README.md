@@ -1,124 +1,103 @@
-# NixOS на ThinkPad X1 Carbon Gen 7
+# NixOS Workstation — ThinkPad X1 Carbon Gen 7
 
-Декларативная конфигурация ноутбука Lenovo ThinkPad X1 Carbon Gen 7
-(`20QD003LRT`) на базе NixOS, Nix Flakes и Home Manager.
+Полностью декларативная персональная рабочая станция на NixOS: Nix Flakes +
+Home Manager, композитор Hyprland (Lua, 0.57), desktop shell DMS (Dux Modular
+Shell на Quickshell), вход через greetd с автологином и немедленной блокировкой.
 
-## Целевая система
+Оборудование: Lenovo ThinkPad X1 Carbon Gen 7 (`20QD003LRT`), Intel Core
+i7-8565U, 16 ГБ, Intel UHD 620, Intel Wireless-AC 9560, NVMe WD SN730, 4K-дисплей.
 
-- операционная система: NixOS;
-- управление конфигурацией: Nix Flakes;
-- пользовательское окружение: Home Manager;
-- аппаратная оптимизация: nixos-hardware;
-- композитор: Hyprland;
-- desktop shell: DMS / Quickshell;
-- менеджер входа: greetd с автоматическим входом;
-- терминал: Kitty;
-- командная оболочка: Fish + Starship.
+## Технологический стек
 
-Hyprland, DMS, greetd и пользовательские приложения будут добавляться
-последующими отдельными этапами и коммитами.
-
-## Что сделано на первом этапе
-
-1. По SSH собрана исходная информация о ноутбуке, NixOS, дисках, сети,
-   systemd и текущей generation. Изменения во время разведки не выполнялись.
-2. Существующая конфигурация из `/etc/nixos` перенесена в Git-репозиторий
-   без изменения загрузчика, файловых систем, пользователя, локали, сети и SSH.
-3. Создан `flake.nix` и зафиксированы версии входов в `flake.lock`:
-   - `nixpkgs` из `nixos-unstable`;
-   - `nixos-hardware` с профилем X1 Carbon Gen 7;
-   - Home Manager, использующий тот же `nixpkgs`.
-4. Подключён аппаратный профиль
-   `nixos-hardware.nixosModules.lenovo-thinkpad-x1-7th-gen`. Он добавляет
-   подходящие для модели настройки питания, охлаждения и устройств ввода.
-   Дополнительно включён UPower, необходимый `throttled` и будущему DMS.
-5. Home Manager встроен в NixOS generation для пользователя `ipavlyukov`;
-   CLI `home-manager` явно установлен в его пользовательский профиль.
-6. Включены команды `nix` и поддержка flakes в системной конфигурации.
-7. Выполнены `nix flake check` и полная тестовая сборка
-   `nixos-rebuild build`. Активная система на этом этапе не переключалась.
+| Компонент | Решение |
+|---|---|
+| ОС | NixOS 26.11 (stable) |
+| Конфигурация | Nix Flakes |
+| Пользовательское окружение | Home Manager (как модуль NixOS) |
+| Аппаратный профиль | nixos-hardware (lenovo-thinkpad-x1-7th-gen) |
+| Композитор | Hyprland + UWSM (конфигурация на Lua) |
+| Desktop shell | DMS / Quickshell |
+| Основной модификатор | **ALT** |
+| Вход | greetd (автологин + tuigreet как fallback) |
+| Блокировка | встроенный lockscreen DMS (Wayland session lock) + немедленная блокировка |
+| Терминал | Kitty |
+| Оболочка | Fish + Starship |
+| Файловый менеджер | Nemo |
+| Звук | PipeWire + WirePlumber |
+| Сеть | NetworkManager |
+| Энергопитание | power-profiles-daemon (по умолчанию Balanced) |
+| Прошивки | fwupd |
+| Доп. приложения | Flatpak + Flathub |
+| Виртуализация | KVM / QEMU / libvirt |
+| Шрифты | Google Sans Flex + JetBrains Mono Nerd Font |
+| Тема | Catppuccin Macchiato, акцент Flamingo |
+| Хранение | GitHub (`pavljukov/nixos`) |
 
 ## Структура репозитория
 
-- `flake.nix` — входы flake и сборка NixOS-конфигурации `nixos`;
-- `flake.lock` — точные зафиксированные ревизии всех входов;
-- `hosts/x1-carbon/configuration.nix` — системные настройки ноутбука;
-- `hosts/x1-carbon/hardware-configuration.nix` — диски и модули оборудования,
-  сгенерированные установщиком;
-- `home/ipavlyukov.nix` — пользовательское окружение Home Manager;
-- `.gitignore` — исключает создаваемую Nix ссылку `result`.
-
-## Рабочий процесс после изменения конфигурации
-
-Все команды выполняются из каталога `/home/ipavlyukov/nixos`.
-
-### 1. Проверить flake без сборки
-
-```console
-nix flake check --no-build
+```
+flake.nix                       входы flake и сборка конфигурации `nixos`
+hosts/x1-carbon/
+  default.nix                   точка входа хоста, подключает все модули
+  hardware-configuration.nix    сгенерировано установщиком (не править вручную)
+modules/
+  core/        boot, nix, locale, users, security
+  hardware/    graphics (VA-API), power (80% заряда), firmware, bluetooth
+  desktop/     hyprland, greetd, dms (PAM), audio, fonts, portals
+  services/    networking, flatpak, printing, maintenance (TRIM/SMART)
+  virtualisation/ libvirt
+  packages/    system, development
+home/
+  default.nix  hyprland, keybindings, dms, kitty, fish, starship, git,
+               packages, theme
+docs/          architecture, keybindings, security, recovery, maintenance
 ```
 
-### 2. Собрать систему без активации
+## Рабочий процесс
+
+Все команды — из каталога `/home/ipavlyukov/nixos`. Удобные псевдонимы Fish:
+
+| Псевдоним | Действие |
+|---|---|
+| `rebuild` | `nixos-rebuild switch` (применить) |
+| `rebuild-test` | `nixos-rebuild test` (временно, до перезагрузки) |
+| `rebuild-build` | `nixos-rebuild build` (собрать без применения) |
+| `generations` | список поколений системы |
+| `rollback` | откат к предыдущему поколению |
+| `flake-update` | обновить `flake.lock` |
+| `ll` | расширенный список файлов |
+
+Безопасный порядок для рискованных изменений (сеть, greetd, сессия):
 
 ```console
-sudo nixos-rebuild build --flake .#nixos
+rebuild-build   # собрать и проверить
+rebuild-test    # применить временно, проверить SSH и сервисы
+rebuild         # сделать постоянным только после успешной проверки
 ```
-
-Команда создаёт новую system closure и ссылку `result`, но не меняет текущую
-запущенную систему.
-
-### 3. Временно проверить конфигурацию
-
-```console
-sudo nixos-rebuild test --flake .#nixos
-```
-
-`test` активирует конфигурацию до перезагрузки, но не делает её загрузочной по
-умолчанию. Для изменений сети, greetd и графической сессии сначала используется
-именно этот режим с сохранённым SSH-доступом.
-
-### 4. Сделать проверенную конфигурацию постоянной
-
-```console
-sudo nixos-rebuild switch --flake .#nixos
-```
-
-### 5. Проверить состояние после активации
-
-```console
-systemctl --failed
-systemctl status sshd --no-pager
-nixos-version
-```
-
-## Обновление входов
-
-Посмотреть изменения входов и обновить `flake.lock`:
-
-```console
-nix flake update
-nix flake check --no-build
-sudo nixos-rebuild build --flake .#nixos
-```
-
-Обновление `flake.lock` фиксируется отдельным коммитом после успешной сборки.
 
 ## Откат
 
-Вернуться к предыдущей generation из работающей системы:
-
 ```console
+rollback                               # из работающей системы
 sudo nixos-rebuild switch --rollback
 ```
 
-Если графическая сессия или загрузка не работают, в меню systemd-boot нужно
-выбрать предыдущую NixOS generation. SSH остаётся включённым как дополнительный
-канал восстановления.
+Если графика или загрузка не работают — в меню systemd-boot выбрать предыдущее
+поколение. SSH остаётся как дополнительный канал восстановления; TTY доступны.
+Подробнее — `docs/recovery.md`.
+
+## Безопасность входа
+
+Сценарий загрузки: автологин основного пользователя → подготовка сессии
+Hyprland и DMS → **немедленная блокировка** встроенным lockscreen DMS
+(Wayland session lock) с подтверждением состояния (`sessionLock.secure`). Если
+блокировку не удаётся подтвердить, сессия безопасно завершается с возвратом к
+greeter, требующему аутентификации. Подробности и ограничения —
+`docs/security.md`.
 
 ## Важные правила
 
-- `system.stateVersion` и `home.stateVersion` не меняются при обновлении пакетов;
-- секреты, пароли и ключи не добавляются в Git и Nix store открытым текстом;
-- `hardware-configuration.nix` не редактируется вручную без необходимости;
-- каждый законченный этап проверяется сборкой и фиксируется отдельным коммитом;
-- сетевые настройки, firewall и greetd сначала активируются через `test`.
+- `system.stateVersion` / `home.stateVersion` не меняются при обновлении пакетов;
+- пароли, ключи и личный e-mail не хранятся в репозитории;
+- `hardware-configuration.nix` не редактируется вручную;
+- каждый законченный этап проверяется сборкой и фиксируется отдельным коммитом.

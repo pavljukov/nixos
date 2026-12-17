@@ -1,55 +1,83 @@
 {
-  description = "Конфигурация NixOS для Lenovo ThinkPad X1 Carbon Gen 7";
+  description = "Персональная рабочая станция NixOS — Lenovo ThinkPad X1 Carbon Gen 7";
 
   inputs = {
-    # Основной набор пакетов и модулей NixOS. Ветка unstable нужна для
-    # актуальных версий Hyprland, Quickshell и DMS на следующих этапах.
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Стабильная ветка NixOS 26.11 — основа всей системы (требование проекта:
+    # не использовать nixos-unstable для всей системы).
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
-    # Готовые аппаратные настройки для ThinkPad: питание, TrackPoint,
-    # температурные ограничения и другие особенности конкретной модели.
+    # Отдельный вход unstable подключается точечно, только для конкретных
+    # пакетов, которым нужна более свежая версия. По умолчанию не используется.
+    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+    # Аппаратные профили. Для X1 Carbon Gen 7 даёт питание, TrackPoint и прочее.
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
 
-    # Home Manager управляет пользовательскими программами и dotfiles.
-    # follows гарантирует, что NixOS и Home Manager используют один nixpkgs.
+    # Home Manager управляет пользовательским окружением. release-26.11 совпадает
+    # с системным nixpkgs, чтобы избежать рассинхронизации версий.
     home-manager = {
-      url = "github:nix-community/home-manager/master";
+      url = "github:nix-community/home-manager/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # DMS (Dux Modular Shell, бывший DankMaterialShell) — desktop shell на
+    # Quickshell. Flake собирает собственный Qt-рантайм; бинарный кэш
+    # nix-cache.duxlabs.dev задан в nixConfig самого flake и в modules/core/nix.nix.
+    # Namespace входов НЕ переопределяем на наш nixpkgs — иначе кэш промахнётся.
+    dankMaterialShell.url = "github:AvengeMedia/DankMaterialShell";
   };
 
-  outputs = inputs@{ nixpkgs, nixos-hardware, home-manager, ... }: {
-    # Имя nixos используется в командах вида: --flake .#nixos
-    nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+  outputs =
+    inputs@{
+      self,
+      nixpkgs,
+      nixpkgs-unstable,
+      nixos-hardware,
+      home-manager,
+      dankMaterialShell,
+      ...
+    }:
+    let
       system = "x86_64-linux";
 
-      # Делаем flake inputs доступными будущим модулям через аргумент inputs.
-      specialArgs = { inherit inputs; };
+      # Оверлей делает доступным pkgs.unstable для точечного использования
+      # свежих пакетов из nixos-unstable внутри обычной конфигурации.
+      overlayUnstable = final: _prev: {
+        unstable = import nixpkgs-unstable {
+          inherit (final) system;
+          config.allowUnfree = true;
+        };
+      };
+    in
+    {
+      nixosConfigurations.nixos = nixpkgs.lib.nixosSystem {
+        inherit system;
 
-      modules = [
-        # Аппаратный профиль именно для ThinkPad X1 Carbon седьмого поколения.
-        nixos-hardware.nixosModules.lenovo-thinkpad-x1-7th-gen
+        # Flake inputs доступны всем модулям через аргумент inputs.
+        specialArgs = { inherit inputs; };
 
-        # Основная системная конфигурация этого ноутбука.
-        ./hosts/x1-carbon/configuration.nix
+        modules = [
+          { nixpkgs.overlays = [ overlayUnstable ]; }
 
-        # Встраиваем Home Manager в общую NixOS generation.
-        home-manager.nixosModules.home-manager
-        {
-          home-manager = {
-            # Используем системный pkgs и устанавливаем пользовательские пакеты
-            # через стандартный NixOS user environment.
-            useGlobalPkgs = true;
-            useUserPackages = true;
+          # Аппаратный профиль ThinkPad X1 Carbon 7-го поколения.
+          nixos-hardware.nixosModules.lenovo-thinkpad-x1-7th-gen
 
-            # При конфликте с существующим dotfile Home Manager сохранит копию.
-            backupFileExtension = "hm-backup";
+          # Системная конфигурация хоста (подключает все modules/*).
+          ./hosts/x1-carbon/default.nix
 
-            # Подключаем профиль основного пользователя ноутбука.
-            users.ipavlyukov = import ./home/ipavlyukov.nix;
-          };
-        }
-      ];
+          # Home Manager как модуль NixOS: всё применяется одной nixos-rebuild.
+          # DMS подключается через homeModules внутри home/dms.nix.
+          home-manager.nixosModules.home-manager
+          {
+            home-manager = {
+              useGlobalPkgs = true;
+              useUserPackages = true;
+              backupFileExtension = "hm-backup";
+              extraSpecialArgs = { inherit inputs; };
+              users.ipavlyukov = import ./home/default.nix;
+            };
+          }
+        ];
+      };
     };
-  };
 }
