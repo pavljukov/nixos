@@ -90,8 +90,13 @@ in
         misc = {
           disable_hyprland_logo = true,
           disable_splash_rendering = true,
-          vfr = true,            -- переменная частота кадров: экономия энергии
           focus_on_activate = true,
+        },
+
+        -- Переменная частота кадров (экономия энергии). В Hyprland 0.57 ключ
+        -- переехал из misc в debug (misc.vfr больше не существует).
+        debug = {
+          vfr = true,
         },
 
         -- 3-пальцевый свайп по тачпаду переключает рабочие пространства.
