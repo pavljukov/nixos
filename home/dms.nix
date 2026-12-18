@@ -53,22 +53,55 @@ in
     enable = true;
     systemd.enable = true; # dms.service в составе графической сессии
 
-    # Idle/блокировка/suspend. Значения в секундах (подтверждено по исходникам).
-    # 5 мин -> блокировка; +5 мин после блокировки -> выключение дисплея (итого
-    # 10 мин); от аккумулятора 20 мин -> suspend; обязательная блокировка перед
-    # сном; интеграция с loginctl (lid/внешние события блокируют экран).
-    settings = {
-      acLockTimeout = 300;
-      acPostLockMonitorTimeout = 300;
-      acMonitorTimeout = 0;
-      acSuspendTimeout = 0; # от сети не усыпляем автоматически
-      batteryLockTimeout = 300;
-      batteryPostLockMonitorTimeout = 300;
-      batteryMonitorTimeout = 0;
-      batterySuspendTimeout = 1200; # 20 мин от аккумулятора
-      lockBeforeSuspend = true;
-      loginctlLockIntegration = true;
-    };
+    # Полный профиль настроек и внешнего вида DMS, перенесён с основной машины
+    # (панель/виджеты, тема Catppuccin Macchiato+Flamingo, экран блокировки,
+    # поведение, плотность, блюр и т.д.) — читается из ./dms/settings.json.
+    # Поверх накладываем idle/блокировку/suspend хоста и host-специфичные правки.
+    settings =
+      (builtins.fromJSON (builtins.readFile ./dms/settings.json))
+      // {
+        # Idle/блокировка/suspend (безопасность). Значения в секундах:
+        # 5 мин -> блокировка; +5 мин -> выключение дисплея (итого 10);
+        # от аккумулятора 20 мин -> suspend; интеграция с loginctl.
+        acLockTimeout = 300;
+        acPostLockMonitorTimeout = 300;
+        acMonitorTimeout = 0;
+        acSuspendTimeout = 0; # от сети не усыпляем автоматически
+        batteryLockTimeout = 300;
+        batteryPostLockMonitorTimeout = 300;
+        batteryMonitorTimeout = 0;
+        batterySuspendTimeout = 1200; # 20 мин от аккумулятора
+        lockBeforeSuspend = true;
+        loginctlLockIntegration = true;
+
+        # Единственный источник блокировки при старте — служба dms-lock-on-start
+        # (с подтверждением и безопасным завершением). Встроенный lockAtStartup
+        # DMS отключаем: две одновременные блокировки гасят друг друга (toggle),
+        # и сессия оставалась разблокированной.
+        lockAtStartup = false;
+
+        # Host-специфичные правки: ноутбучная клавиатура (без mac-варианта,
+        # раскладки us,ru + Caps Lock) и аппаратный лимит заряда 80%.
+        keyboardVariants = "";
+        keyboardLayoutNameLabelOverrides = {
+          us = "US";
+          ru = "RU";
+        };
+        batteryChargeLimit = 80;
+
+        # Шрифт на хосте установлен как вариативный «Google Sans Flex» (без
+        # отдельного начертания Medium) — используем имя семейства, чтобы DMS
+        # не искал несуществующее «Google Sans Flex Medium».
+        fontFamily = "Google Sans Flex";
+      };
+  };
+
+  # Пользовательская тема Catppuccin для DMS (на неё ссылается customThemeFile
+  # в settings.json). Темы DMS читает, но не изменяет — read-only symlink подходит.
+  xdg.configFile = {
+    "dms/themes/catppuccin/theme.json".source = ./dms/themes/catppuccin/theme.json;
+    "dms/themes/catppuccin/preview-dark.svg".source = ./dms/themes/catppuccin/preview-dark.svg;
+    "dms/themes/catppuccin/preview-light.svg".source = ./dms/themes/catppuccin/preview-light.svg;
   };
 
   # Немедленная блокировка при каждом старте графической сессии.

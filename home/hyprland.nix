@@ -144,6 +144,118 @@ in
       hl.layer_rule({ match = { namespace = "^(quickshell)$" }, no_anim = true })
       hl.layer_rule({ match = { namespace = "^dms:.*" }, no_anim = true })
 
+      ----------------------------------------------------------------------
+      -- 10 ПОСТОЯННЫХ РАБОЧИХ СТОЛОВ (создаются сразу при старте сессии).
+      ----------------------------------------------------------------------
+      for id = 1, 10 do
+        hl.workspace_rule({ workspace = tostring(id), persistent = true })
+      end
+
+      ----------------------------------------------------------------------
+      -- ПОВЕДЕНИЕ ПРИ ПОДКЛЮЧЕНИИ ВНЕШНЕГО МОНИТОРА (перенесено с основной
+      -- машины). Столы 1–9 переезжают на внешний монитор (приоритет
+      -- DisplayPort), стол 10 остаётся на встроенной панели ноутбука.
+      -- Реакция на hotplug: hyprland.start / config.reloaded /
+      -- monitor.layout_changed / workspace.created.
+      ----------------------------------------------------------------------
+      do
+        -- Точное описание внешнего монитора из `hyprctl monitors` (опционально).
+        local preferred_external_description = nil
+        local panel_workspace = 10
+        local previous_primary
+        local update_timer
+
+        local function is_internal(monitor)
+          return monitor.name:match("^eDP") or monitor.name:match("^LVDS") or monitor.name:match("^DSI")
+        end
+
+        local function external_priority(monitor)
+          if monitor.description == preferred_external_description then
+            return 0
+          end
+          return monitor.name:match("^DP%-") and 1 or 2
+        end
+
+        local function select_monitors()
+          local monitors = hl.get_monitors()
+          table.sort(monitors, function(a, b)
+            return a.name < b.name
+          end)
+
+          local panel, external
+          for _, monitor in ipairs(monitors) do
+            if monitor.enabled and not monitor.is_mirror then
+              if is_internal(monitor) then
+                panel = panel or monitor
+              elseif not external or external_priority(monitor) < external_priority(external) then
+                external = monitor
+              end
+            end
+          end
+          return external or panel, panel and external and panel or nil
+        end
+
+        local function apply_workspace_layout()
+          local primary, panel = select_monitors()
+          if not primary then
+            previous_primary = nil
+            return
+          end
+
+          local focused = hl.get_active_monitor()
+          local primary_changed = previous_primary ~= primary.name
+          previous_primary = primary.name
+
+          for _, workspace in ipairs(hl.get_workspaces()) do
+            local source = workspace.monitor
+            local target = primary
+            if panel and workspace.id == panel_workspace then
+              target = panel
+            end
+
+            -- Третий независимый выход требует собственного видимого стола.
+            local extra_output_needs_workspace = source and source.name ~= primary.name
+              and (not panel or source.name ~= panel.name)
+              and source.active_workspace and source.active_workspace.id == workspace.id
+              and not (panel and workspace.id == panel_workspace)
+            if not workspace.special and not extra_output_needs_workspace
+              and (not source or source.name ~= target.name) then
+              hl.dispatch(hl.dsp.workspace.move({ workspace = workspace, monitor = target.name }))
+            end
+          end
+
+          -- Фокус на пустой стол создаёт его. Восстанавливаем фокус после выбора 10.
+          local panel_active = panel and panel.active_workspace
+          local select_panel_workspace = panel and (not panel_active or panel_active.id ~= panel_workspace)
+          if select_panel_workspace then
+            hl.dispatch(hl.dsp.focus({ monitor = panel.name }))
+            hl.dispatch(hl.dsp.focus({ workspace = tostring(panel_workspace) }))
+          end
+
+          if primary_changed and (select_panel_workspace or not focused or focused.name ~= primary.name) then
+            hl.dispatch(hl.dsp.focus({ monitor = primary.name }))
+          elseif select_panel_workspace and focused and focused.name ~= panel.name then
+            hl.dispatch(hl.dsp.focus({ monitor = focused.name }))
+          end
+        end
+
+        local function schedule_update()
+          if update_timer then
+            return
+          end
+          -- Ждём завершения изменений выходов и столов внутри Hyprland.
+          update_timer = hl.timer(function()
+            update_timer = nil
+            apply_workspace_layout()
+          end, { timeout = 100, type = "oneshot" })
+        end
+
+        hl.on("hyprland.start", schedule_update)
+        hl.on("config.reloaded", schedule_update)
+        hl.on("monitor.layout_changed", schedule_update)
+        hl.on("workspace.created", schedule_update)
+      end
+
       ${keybinds}
     '';
   };
