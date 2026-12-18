@@ -14,6 +14,9 @@
     slack              # Slack Desktop
     telegram-desktop   # Telegram Desktop
 
+    # Редактор кода.
+    vscode             # Visual Studio Code
+
     # Wayland-инструменты (скриншоты, буфер обмена, яркость, медиа).
     grim
     slurp
