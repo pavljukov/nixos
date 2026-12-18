@@ -116,6 +116,30 @@ in
       hl.window_rule({ match = { class = "^(firefox)$", title = "^(Picture-in-Picture)$" }, float = true, pin = true })
       hl.window_rule({ match = { class = "^(xdg-desktop-portal-gtk)$" }, float = true })
 
+      ----------------------------------------------------------------------
+      -- ПРИВЯЗКА ПРИЛОЖЕНИЙ К РАБОЧИМ СТОЛАМ
+      -- "silent" — окно открывается на целевом столе, не переключая фокус.
+      -- Классы окон проверены эмпирически (hyprctl clients) на Wayland.
+      ----------------------------------------------------------------------
+      hl.window_rule({ name = "ws-firefox",  match = { class = "^(firefox)$" },                 workspace = "1 silent" })
+      hl.window_rule({ name = "ws-telegram", match = { class = "^(org\\.telegram\\.desktop)$" }, workspace = "2 silent" })
+      hl.window_rule({ name = "ws-slack",    match = { class = "^(slack)$" },                    workspace = "2 silent" })
+      hl.window_rule({ name = "ws-kitty",    match = { class = "^(kitty)$" },                    workspace = "3 silent" })
+      hl.window_rule({ name = "ws-vscode",   match = { class = "^(code)$" },                     workspace = "4 silent" })
+
+      ----------------------------------------------------------------------
+      -- АВТОЗАПУСК ПРИЛОЖЕНИЙ (однократно при старте сессии Hyprland)
+      -- Окна распределяются по рабочим столам правилами выше. Запуск через
+      -- `uwsm app` — корректное systemd-скоупирование приложений в сессии.
+      ----------------------------------------------------------------------
+      hl.on("hyprland.start", function()
+        hl.exec_cmd("uwsm app -- firefox.desktop")
+        hl.exec_cmd("uwsm app -- org.telegram.desktop.desktop")
+        hl.exec_cmd("uwsm app -- slack.desktop")
+        hl.exec_cmd("uwsm app -- kitty.desktop")
+        hl.exec_cmd("uwsm app -- code.desktop")
+      end)
+
       -- Слои DMS/Quickshell не анимируем, чтобы панель и оверлеи не мерцали.
       hl.layer_rule({ match = { namespace = "^(quickshell)$" }, no_anim = true })
       hl.layer_rule({ match = { namespace = "^dms:.*" }, no_anim = true })
