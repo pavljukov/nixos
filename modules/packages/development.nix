@@ -12,6 +12,10 @@
     rustup
     gdb
     just
+
+    # Агентные CLI-ассистенты для кодинга.
+    claude-code    # Claude Code (Anthropic)
+    codex          # OpenAI Codex CLI
   ];
 
   # direnv для автоматической загрузки per-project окружений.
