@@ -10,6 +10,10 @@
     # Браузер.
     firefox
 
+    # Мессенджеры.
+    slack              # Slack Desktop
+    telegram-desktop   # Telegram Desktop
+
     # Wayland-инструменты (скриншоты, буфер обмена, яркость, медиа).
     grim
     slurp
