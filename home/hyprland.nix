@@ -125,7 +125,7 @@ in
       hl.window_rule({ name = "ws-telegram", match = { class = "^(org\\.telegram\\.desktop)$" }, workspace = "2 silent" })
       hl.window_rule({ name = "ws-slack",    match = { class = "^(slack)$" },                    workspace = "2 silent" })
       hl.window_rule({ name = "ws-kitty",    match = { class = "^(kitty)$" },                    workspace = "3 silent" })
-      hl.window_rule({ name = "ws-vscode",   match = { class = "^(code)$" },                     workspace = "4 silent" })
+      hl.window_rule({ name = "ws-vscode",   match = { class = "^(codium)$" },                   workspace = "4 silent" })
 
       ----------------------------------------------------------------------
       -- АВТОЗАПУСК ПРИЛОЖЕНИЙ (однократно при старте сессии Hyprland)
@@ -137,7 +137,7 @@ in
         hl.exec_cmd("uwsm app -- org.telegram.desktop.desktop")
         hl.exec_cmd("uwsm app -- slack.desktop")
         hl.exec_cmd("uwsm app -- kitty.desktop")
-        hl.exec_cmd("uwsm app -- code.desktop")
+        hl.exec_cmd("uwsm app -- codium.desktop")
       end)
 
       -- Слои DMS/Quickshell не анимируем, чтобы панель и оверлеи не мерцали.

@@ -1,5 +1,23 @@
 { pkgs, ... }:
 
+let
+  # VSCodium с магазином расширений Microsoft Visual Studio Marketplace.
+  # По умолчанию VSCodium использует Open VSX; патчим product.json, подставляя
+  # extensionsGallery официального магазина (чтобы ставить любые расширения).
+  vscodium-market = pkgs.vscodium.overrideAttrs (old: {
+    nativeBuildInputs = (old.nativeBuildInputs or [ ]) ++ [ pkgs.jq ];
+    postInstall = (old.postInstall or "") + ''
+      product="$out/lib/vscode/resources/app/product.json"
+      tmp="$(mktemp)"
+      jq '.extensionsGallery = {
+        serviceUrl: "https://marketplace.visualstudio.com/_apis/public/gallery",
+        itemUrl: "https://marketplace.visualstudio.com/items",
+        cacheUrl: "https://vscode.blob.core.windows.net/gallery/index"
+      }' "$product" > "$tmp"
+      mv "$tmp" "$product"
+    '';
+  });
+in
 {
   # Пользовательские приложения и инструменты. Системные утилиты — в
   # modules/packages/*. Здесь — то, что относится к рабочему окружению.
@@ -14,8 +32,8 @@
     slack              # Slack Desktop
     telegram-desktop   # Telegram Desktop
 
-    # Редактор кода.
-    vscode             # Visual Studio Code
+    # Редактор кода: VSCodium + магазин Microsoft (определён в let выше).
+    vscodium-market
 
     # Wayland-инструменты (скриншоты, буфер обмена, яркость, медиа).
     grim
